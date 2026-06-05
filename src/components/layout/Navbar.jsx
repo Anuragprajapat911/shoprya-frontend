@@ -1,14 +1,37 @@
-﻿import React from 'react';
+import React from 'react';
+import { NavLink } from 'react-router-dom';
 
-export default function Navbar({ activeView, setActiveView, isLoggedIn, isAdmin }) {
+export default function Navbar({ isLoggedIn, isAdmin }) {
   return (
-    <div className="header-nav">
-      <button type="button" className={activeView === 'shop' ? 'nav-btn active' : 'nav-btn'} onClick={() => setActiveView('shop')}>Shop</button>
-      <button type="button" className={activeView === 'user' ? 'nav-btn active' : 'nav-btn'} onClick={() => setActiveView('user')} disabled={!isLoggedIn}>Profile</button>
-      {isAdmin && (
-        <button type="button" className={activeView === 'admin' ? 'nav-btn active' : 'nav-btn'} onClick={() => setActiveView('admin')}>Admin</button>
+    <nav className="header-nav">
+      <NavLink
+        to="/shop"
+        className={({ isActive }) => (isActive ? 'nav-btn active' : 'nav-btn')}
+      >
+        Shop
+      </NavLink>
+      <NavLink
+        to="/about"
+        className={({ isActive }) => (isActive ? 'nav-btn active' : 'nav-btn')}
+      >
+        About
+      </NavLink>
+      {isLoggedIn && (
+        <NavLink
+          to="/profile"
+          className={({ isActive }) => (isActive ? 'nav-btn active' : 'nav-btn')}
+        >
+          Profile
+        </NavLink>
       )}
-    </div>
+      {isAdmin && (
+        <NavLink
+          to="/admin"
+          className={({ isActive }) => (isActive ? 'nav-btn active' : 'nav-btn')}
+        >
+          Admin
+        </NavLink>
+      )}
+    </nav>
   );
 }
-
