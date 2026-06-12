@@ -38,8 +38,8 @@ export default function ProfilePage() {
     fetchOrders();
   }, [fetchOrders]);
 
-  const handleUpdateProfile = async (e) => {
-    e.preventDefault();
+  const handleUpdateProfile = async () => {
+    
     setProfileLoading(true);
     try {
       await updateProfile(profileForm);

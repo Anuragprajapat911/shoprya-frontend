@@ -107,7 +107,7 @@ export default function HomePage() {
                   animate={index === activeSlide ? { opacity: 1, y: 0 } : { opacity: 0, y: 30 }}
                   transition={{ duration: 0.6, ease: 'easeOut' }}
                 >
-                  <span className="hero__kicker">SHOPYRA — SS26 COLLECTION</span>
+                  <span className="hero__kicker">SHOPYRA — LUXE EDIT</span>
                   <h1 className="hero__title">{slide.title}</h1>
                   <p className="hero__subtitle">{slide.subtitle}</p>
                   <div className="hero__actions">

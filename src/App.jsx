@@ -173,7 +173,7 @@ function App() {
           </form>
 
           <div className="header-top-right">
-            <p className="ui-version-badge">SS26 EDIT</p>
+            <p className="ui-version-badge">SHOPYRA LUXE EDIT</p>
             <p className="header-user-chip">{isLoggedIn ? `Welcome, ${firstName}` : 'Guest'}</p>
           </div>
         </div>

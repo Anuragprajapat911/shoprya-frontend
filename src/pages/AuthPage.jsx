@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -19,6 +19,26 @@ export default function AuthPage() {
   const [resetForm, setResetForm] = useState({ token: '', newPassword: '' });
 
   const [authLoading, setAuthLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  // activeTab can be: 'login', 'register', 'forgot', 'reset'
+  const getInitialTab = () => {
+    if (location.pathname === '/auth/register') return 'register';
+    if (location.pathname === '/auth/reset-password') return 'reset';
+    return 'login';
+  };
+  const [activeTab, setActiveTab] = useState(getInitialTab);
+
+  // Sync tab with route path
+  useEffect(() => {
+    if (location.pathname === '/auth/register') {
+      setActiveTab('register');
+    } else if (location.pathname === '/auth/reset-password') {
+      setActiveTab('reset');
+    } else if (location.pathname === '/auth/login') {
+      setActiveTab('login');
+    }
+  }, [location.pathname]);
 
   const runAuth = async (task, successMsg) => {
     setAuthLoading(true);
@@ -52,6 +72,8 @@ export default function AuthPage() {
     if (res?.extractedToken) {
       setResetForm((prev) => ({ ...prev, token: res.extractedToken }));
       info(`Reset token received: ${res.extractedToken}`, 8000);
+      setActiveTab('reset');
+      navigate('/auth/reset-password');
     } else {
       info('No token in API response. Please check backend config or email server.');
     }
@@ -63,134 +85,285 @@ export default function AuthPage() {
     await runAuth(() => resetPassword(resetForm), 'Password reset successful. Please sign in.');
     setResetForm({ token: '', newPassword: '' });
     setLoginForm((prev) => ({ ...prev, password: '' }));
+    setActiveTab('login');
+    navigate('/auth/login');
+  };
+
+  const handleSwitchTab = (tab) => {
+    setActiveTab(tab);
+    if (tab === 'login') navigate('/auth/login');
+    else if (tab === 'register') navigate('/auth/register');
+    else if (tab === 'reset') navigate('/auth/reset-password');
   };
 
   return (
     <div className="container section-spacing anim-fade-in">
       <PageHead title="Account Authentication" description="Login or register an account with Shopyra. Manage your orders, settings, and checkout items." />
       
-      {authLoading && (
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem', padding: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}>
-          <p style={{ margin: 0, fontWeight: 'bold', animation: 'pulse 1.5s infinite' }}>Processing authentication request...</p>
+      <div className="auth-container">
+        <div className="auth-card" style={{ position: 'relative' }}>
+          {authLoading && <div className="auth-loading-bar" />}
+
+          {/* Tab Switcher Headers (Only show for login / register) */}
+          {(activeTab === 'login' || activeTab === 'register') && (
+            <div className="auth-tabs">
+              <button
+                type="button"
+                className={`auth-tab-btn ${activeTab === 'login' ? 'active' : ''}`}
+                onClick={() => handleSwitchTab('login')}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                className={`auth-tab-btn ${activeTab === 'register' ? 'active' : ''}`}
+                onClick={() => handleSwitchTab('register')}
+              >
+                Create Account
+              </button>
+            </div>
+          )}
+
+          <div className="auth-card-body">
+            {/* SIGN IN FORM */}
+            {activeTab === 'login' && (
+              <form onSubmit={handleLogin} className="stack-form">
+                <h3>Welcome Back</h3>
+                <p className="auth-desc">Sign in to access your orders and settings.</p>
+                
+                <div className="field">
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={loginForm.email}
+                    onChange={(e) => setLoginForm((prev) => ({ ...prev, email: e.target.value }))}
+                    required
+                    aria-label="Login email"
+                  />
+                </div>
+                
+                <div className="field">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Password"
+                    value={loginForm.password}
+                    onChange={(e) => setLoginForm((prev) => ({ ...prev, password: e.target.value }))}
+                    required
+                    aria-label="Login password"
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+
+                <div className="forgot-link-wrap">
+                  <a href="#!" className="forgot-link" onClick={(e) => { e.preventDefault(); setActiveTab('forgot'); }}>
+                    Forgot password?
+                  </a>
+                </div>
+
+                <Button type="submit" className="auth-submit-btn" disabled={authLoading}>
+                  {authLoading ? 'Signing In...' : 'Sign In'}
+                </Button>
+
+                <div className="auth-card-footer">
+                  Don't have an account?{' '}
+                  <a href="#!" onClick={(e) => { e.preventDefault(); handleSwitchTab('register'); }}>
+                    Create one
+                  </a>
+                </div>
+              </form>
+            )}
+
+            {/* REGISTER FORM */}
+            {activeTab === 'register' && (
+              <form onSubmit={handleRegister} className="stack-form">
+                <h3>Create Account</h3>
+                <p className="auth-desc">Join Shopyra for an elevated shopping experience.</p>
+                
+                <div className="field">
+                  <input
+                    placeholder="Full Name"
+                    value={registerForm.name}
+                    onChange={(e) => setRegisterForm((prev) => ({ ...prev, name: e.target.value }))}
+                    required
+                    aria-label="Registration full name"
+                  />
+                </div>
+                
+                <div className="field">
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={registerForm.email}
+                    onChange={(e) => setRegisterForm((prev) => ({ ...prev, email: e.target.value }))}
+                    required
+                    aria-label="Registration email"
+                  />
+                </div>
+                
+                <div className="field">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Password"
+                    value={registerForm.password}
+                    onChange={(e) => setRegisterForm((prev) => ({ ...prev, password: e.target.value }))}
+                    required
+                    aria-label="Registration password"
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+                
+                <div className="field">
+                  <input
+                    placeholder="Phone Number (Optional)"
+                    value={registerForm.phone}
+                    onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone: e.target.value }))}
+                    aria-label="Registration phone number"
+                  />
+                </div>
+                
+                <div className="field">
+                  <input
+                    placeholder="Delivery Address (Optional)"
+                    value={registerForm.address}
+                    onChange={(e) => setRegisterForm((prev) => ({ ...prev, address: e.target.value }))}
+                    aria-label="Registration delivery address"
+                  />
+                </div>
+
+                <Button type="submit" className="auth-submit-btn" disabled={authLoading}>
+                  {authLoading ? 'Creating Account...' : 'Register'}
+                </Button>
+
+                <div className="auth-card-footer">
+                  Already have an account?{' '}
+                  <a href="#!" onClick={(e) => { e.preventDefault(); handleSwitchTab('login'); }}>
+                    Sign In
+                  </a>
+                </div>
+              </form>
+            )}
+
+            {/* FORGOT PASSWORD FORM */}
+            {activeTab === 'forgot' && (
+              <form onSubmit={handleForgotPassword} className="stack-form">
+                <h3>Recover Password</h3>
+                <p className="auth-desc">Enter your email and we'll send you a password recovery token.</p>
+                
+                <div className="field">
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={forgotForm.email}
+                    onChange={(e) => setForgotForm({ email: e.target.value })}
+                    required
+                    aria-label="Forgot password email"
+                  />
+                </div>
+
+                <Button type="submit" className="auth-submit-btn" disabled={authLoading}>
+                  {authLoading ? 'Sending Token...' : 'Send Recovery Token'}
+                </Button>
+
+                <div className="auth-card-footer">
+                  <a href="#!" onClick={(e) => { e.preventDefault(); setActiveTab('login'); }}>
+                    Back to Sign In
+                  </a>
+                </div>
+              </form>
+            )}
+
+            {/* RESET PASSWORD FORM */}
+            {activeTab === 'reset' && (
+              <form onSubmit={handleResetPassword} className="stack-form">
+                <h3>Reset Password</h3>
+                <p className="auth-desc">Paste the token from your email and set a new password.</p>
+                
+                <div className="field">
+                  <input
+                    placeholder="Reset Token"
+                    value={resetForm.token}
+                    onChange={(e) => setResetForm((prev) => ({ ...prev, token: e.target.value }))}
+                    required
+                    aria-label="Reset password token"
+                  />
+                </div>
+                
+                <div className="field">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="New Password"
+                    value={resetForm.newPassword}
+                    onChange={(e) => setResetForm((prev) => ({ ...prev, newPassword: e.target.value }))}
+                    required
+                    aria-label="Reset password new password"
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+
+                <Button type="submit" className="auth-submit-btn" disabled={authLoading}>
+                  {authLoading ? 'Resetting Password...' : 'Reset Password'}
+                </Button>
+
+                <div className="auth-card-footer">
+                  <a href="#!" onClick={(e) => { e.preventDefault(); setActiveTab('login'); }}>
+                    Back to Sign In
+                  </a>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
-      )}
-
-      <div className="auth-grid">
-        <form className="panel" onSubmit={handleLogin}>
-          <h3>Welcome Back</h3>
-          <div className="field">
-            <input
-              type="email"
-              placeholder="Email"
-              value={loginForm.email}
-              onChange={(e) => setLoginForm((prev) => ({ ...prev, email: e.target.value }))}
-              required
-              aria-label="Login email"
-            />
-          </div>
-          <div className="field">
-            <input
-              type="password"
-              placeholder="Password"
-              value={loginForm.password}
-              onChange={(e) => setLoginForm((prev) => ({ ...prev, password: e.target.value }))}
-              required
-              aria-label="Login password"
-            />
-          </div>
-          <Button type="submit" disabled={authLoading}>Login</Button>
-        </form>
-
-        <form className="panel" onSubmit={handleRegister}>
-          <h3>Create Your Account</h3>
-          <div className="field">
-            <input
-              placeholder="Full name"
-              value={registerForm.name}
-              onChange={(e) => setRegisterForm((prev) => ({ ...prev, name: e.target.value }))}
-              required
-              aria-label="Registration full name"
-            />
-          </div>
-          <div className="field">
-            <input
-              type="email"
-              placeholder="Email"
-              value={registerForm.email}
-              onChange={(e) => setRegisterForm((prev) => ({ ...prev, email: e.target.value }))}
-              required
-              aria-label="Registration email"
-            />
-          </div>
-          <div className="field">
-            <input
-              type="password"
-              placeholder="Password"
-              value={registerForm.password}
-              onChange={(e) => setRegisterForm((prev) => ({ ...prev, password: e.target.value }))}
-              required
-              aria-label="Registration password"
-            />
-          </div>
-          <div className="field">
-            <input
-              placeholder="Phone"
-              value={registerForm.phone}
-              onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone: e.target.value }))}
-              aria-label="Registration phone number"
-            />
-          </div>
-          <div className="field">
-            <input
-              placeholder="Address"
-              value={registerForm.address}
-              onChange={(e) => setRegisterForm((prev) => ({ ...prev, address: e.target.value }))}
-              aria-label="Registration delivery address"
-            />
-          </div>
-          <Button type="submit" disabled={authLoading}>Register</Button>
-        </form>
-
-        <form className="panel" onSubmit={handleForgotPassword}>
-          <h3>Forgot Password</h3>
-          <p className="muted auth-help">Enter your email to receive a reset token.</p>
-          <div className="field">
-            <input
-              type="email"
-              placeholder="Email"
-              value={forgotForm.email}
-              onChange={(e) => setForgotForm({ email: e.target.value })}
-              required
-              aria-label="Forgot password email"
-            />
-          </div>
-          <Button type="submit" disabled={authLoading}>Send reset token</Button>
-        </form>
-
-        <form className="panel" onSubmit={handleResetPassword}>
-          <h3>Reset Password</h3>
-          <p className="muted auth-help">Paste reset token from email and set a new password.</p>
-          <div className="field">
-            <input
-              placeholder="Reset token"
-              value={resetForm.token}
-              onChange={(e) => setResetForm((prev) => ({ ...prev, token: e.target.value }))}
-              required
-              aria-label="Reset password token"
-            />
-          </div>
-          <div className="field">
-            <input
-              type="password"
-              placeholder="New password"
-              value={resetForm.newPassword}
-              onChange={(e) => setResetForm((prev) => ({ ...prev, newPassword: e.target.value }))}
-              required
-              aria-label="Reset password new password"
-            />
-          </div>
-          <Button type="submit" disabled={authLoading}>Reset password</Button>
-        </form>
       </div>
     </div>
   );
