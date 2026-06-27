@@ -108,12 +108,15 @@ export function AuthProvider({ children }) {
       setLoading(true);
       try {
         const res = await api.auth.register(body);
-        const next = {
-          accessToken: res.data.accessToken,
-          refreshToken: res.data.refreshToken,
-          user: res.data.user,
-        };
-        persistAuth(next);
+        // If the backend auto-returns tokens (no verification required), persist them
+        if (res?.data?.accessToken) {
+          const next = {
+            accessToken: res.data.accessToken,
+            refreshToken: res.data.refreshToken,
+            user: res.data.user,
+          };
+          persistAuth(next);
+        }
         return res;
       } finally {
         setLoading(false);
@@ -145,6 +148,40 @@ export function AuthProvider({ children }) {
       setLoading(true);
       try {
         return await api.auth.resetPassword(body);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [api],
+  );
+
+  const verifyEmail = useCallback(
+    async (body) => {
+      setLoading(true);
+      try {
+        const res = await api.auth.verifyEmail(body);
+        // If verification returns tokens, log the user in
+        if (res?.data?.accessToken) {
+          const next = {
+            accessToken: res.data.accessToken,
+            refreshToken: res.data.refreshToken,
+            user: res.data.user,
+          };
+          persistAuth(next);
+        }
+        return res;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [api, persistAuth],
+  );
+
+  const resendVerification = useCallback(
+    async (body) => {
+      setLoading(true);
+      try {
+        return await api.auth.resendVerification(body);
       } finally {
         setLoading(false);
       }
@@ -190,6 +227,8 @@ export function AuthProvider({ children }) {
       logout,
       forgotPassword,
       resetPassword,
+      verifyEmail,
+      resendVerification,
       updateProfile,
       changePassword,
       loading,
@@ -205,6 +244,8 @@ export function AuthProvider({ children }) {
       logout,
       forgotPassword,
       resetPassword,
+      verifyEmail,
+      resendVerification,
       updateProfile,
       changePassword,
       loading,

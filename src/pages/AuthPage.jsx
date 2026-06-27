@@ -1,12 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import PageHead from '../components/seo/PageHead';
 import Button from '../components/ui/Button';
 
+const OTP_LENGTH = 6;
+const RESEND_COOLDOWN = 60; // seconds
+
 export default function AuthPage() {
-  const { login, register, forgotPassword, resetPassword } = useAuth();
+  const { login, register, forgotPassword, resetPassword, verifyEmail, resendVerification, isLoggedIn } = useAuth();
   const { success, error, info } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -21,13 +24,26 @@ export default function AuthPage() {
   const [authLoading, setAuthLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // activeTab can be: 'login', 'register', 'forgot', 'reset'
+  // Email verification state
+  const [verificationEmail, setVerificationEmail] = useState('');
+  const [otpDigits, setOtpDigits] = useState(Array(OTP_LENGTH).fill(''));
+  const [resendTimer, setResendTimer] = useState(0);
+  const otpRefs = useRef([]);
+
+  // activeTab can be: 'login', 'register', 'forgot', 'reset', 'verify'
   const getInitialTab = () => {
     if (location.pathname === '/auth/register') return 'register';
     if (location.pathname === '/auth/reset-password') return 'reset';
     return 'login';
   };
   const [activeTab, setActiveTab] = useState(getInitialTab);
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (isLoggedIn && activeTab !== 'verify') {
+      navigate(from, { replace: true });
+    }
+  }, [isLoggedIn, activeTab, from, navigate]);
 
   // Sync tab with route path
   useEffect(() => {
@@ -39,6 +55,15 @@ export default function AuthPage() {
       setActiveTab('login');
     }
   }, [location.pathname]);
+
+  // Resend cooldown timer
+  useEffect(() => {
+    if (resendTimer <= 0) return;
+    const interval = setInterval(() => {
+      setResendTimer((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [resendTimer]);
 
   const runAuth = async (task, successMsg) => {
     setAuthLoading(true);
@@ -62,8 +87,23 @@ export default function AuthPage() {
 
   const handleRegister = async (e) => {
     e.preventDefault();
-    await runAuth(() => register(registerForm), 'Account created successfully.');
-    navigate(from, { replace: true });
+    try {
+      const res = await runAuth(() => register(registerForm), 'Account created! Please verify your email.');
+      
+      // If the backend returned tokens directly (no verification needed), redirect
+      if (res?.data?.accessToken) {
+        navigate(from, { replace: true });
+        return;
+      }
+
+      // Otherwise, move to the email verification step
+      setVerificationEmail(registerForm.email);
+      setOtpDigits(Array(OTP_LENGTH).fill(''));
+      setResendTimer(RESEND_COOLDOWN);
+      setActiveTab('verify');
+    } catch {
+      // Error already shown by runAuth
+    }
   };
 
   const handleForgotPassword = async (e) => {
@@ -89,12 +129,89 @@ export default function AuthPage() {
     navigate('/auth/login');
   };
 
+  // OTP input handlers
+  const handleOtpChange = useCallback((index, value) => {
+    // Only allow single digit
+    const digit = value.replace(/\D/g, '').slice(-1);
+    setOtpDigits((prev) => {
+      const next = [...prev];
+      next[index] = digit;
+      return next;
+    });
+    // Auto-focus next input
+    if (digit && index < OTP_LENGTH - 1) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  }, []);
+
+  const handleOtpKeyDown = useCallback((index, e) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+    if (e.key === 'ArrowLeft' && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+    if (e.key === 'ArrowRight' && index < OTP_LENGTH - 1) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  }, [otpDigits]);
+
+  const handleOtpPaste = useCallback((e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
+    if (!pasted) return;
+    const digits = pasted.split('');
+    setOtpDigits((prev) => {
+      const next = [...prev];
+      digits.forEach((d, i) => { next[i] = d; });
+      return next;
+    });
+    // Focus the input after the last pasted digit
+    const focusIndex = Math.min(digits.length, OTP_LENGTH - 1);
+    setTimeout(() => otpRefs.current[focusIndex]?.focus(), 0);
+  }, []);
+
+  const handleVerifyEmail = async (e) => {
+    e.preventDefault();
+    const otp = otpDigits.join('');
+    if (otp.length < OTP_LENGTH) {
+      error(`Please enter the full ${OTP_LENGTH}-digit verification code.`);
+      return;
+    }
+    try {
+      await runAuth(
+        () => verifyEmail({ email: verificationEmail, otp }),
+        'Email verified successfully! Welcome to Shopyra.'
+      );
+      navigate(from, { replace: true });
+    } catch {
+      // Error already handled by runAuth
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (resendTimer > 0) return;
+    try {
+      await runAuth(
+        () => resendVerification({ email: verificationEmail }),
+        'Verification code resent to your email.'
+      );
+      setResendTimer(RESEND_COOLDOWN);
+      setOtpDigits(Array(OTP_LENGTH).fill(''));
+      otpRefs.current[0]?.focus();
+    } catch {
+      // Error already handled
+    }
+  };
+
   const handleSwitchTab = (tab) => {
     setActiveTab(tab);
     if (tab === 'login') navigate('/auth/login');
     else if (tab === 'register') navigate('/auth/register');
     else if (tab === 'reset') navigate('/auth/reset-password');
   };
+
+  const otpFilled = otpDigits.every((d) => d !== '');
 
   return (
     <div className="container section-spacing anim-fade-in">
@@ -272,6 +389,98 @@ export default function AuthPage() {
                   Already have an account?{' '}
                   <a href="#!" onClick={(e) => { e.preventDefault(); handleSwitchTab('login'); }}>
                     Sign In
+                  </a>
+                </div>
+              </form>
+            )}
+
+            {/* EMAIL VERIFICATION FORM */}
+            {activeTab === 'verify' && (
+              <form onSubmit={handleVerifyEmail} className="stack-form verify-form">
+                <div className="verify-icon-wrap">
+                  <div className="verify-icon-circle">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                      <polyline points="22,6 12,13 2,6" />
+                    </svg>
+                  </div>
+                </div>
+
+                <h3>Verify Your Email</h3>
+                <p className="auth-desc">
+                  We've sent a {OTP_LENGTH}-digit verification code to
+                  <br />
+                  <strong className="verify-email-highlight">{verificationEmail}</strong>
+                </p>
+
+                {/* OTP Input Fields */}
+                <div className="otp-input-group" onPaste={handleOtpPaste}>
+                  {otpDigits.map((digit, index) => (
+                    <input
+                      key={`otp-${index}`}
+                      ref={(el) => { otpRefs.current[index] = el; }}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={1}
+                      className={`otp-input ${digit ? 'otp-input--filled' : ''}`}
+                      value={digit}
+                      onChange={(e) => handleOtpChange(index, e.target.value)}
+                      onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                      onFocus={(e) => e.target.select()}
+                      aria-label={`Verification digit ${index + 1}`}
+                      autoFocus={index === 0}
+                      disabled={authLoading}
+                    />
+                  ))}
+                </div>
+
+                <Button
+                  type="submit"
+                  className="auth-submit-btn"
+                  disabled={authLoading || !otpFilled}
+                >
+                  {authLoading ? (
+                    <span className="verify-btn-loading">
+                      <span className="verify-spinner" />
+                      Verifying...
+                    </span>
+                  ) : (
+                    'Verify Email'
+                  )}
+                </Button>
+
+                {/* Resend OTP section */}
+                <div className="verify-resend-section">
+                  <p className="verify-resend-text">
+                    Didn't receive the code?
+                  </p>
+                  {resendTimer > 0 ? (
+                    <p className="verify-resend-timer">
+                      Resend available in <strong>{resendTimer}s</strong>
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="verify-resend-btn"
+                      onClick={handleResendCode}
+                      disabled={authLoading}
+                    >
+                      Resend Verification Code
+                    </button>
+                  )}
+                </div>
+
+                <div className="auth-card-footer">
+                  <a
+                    href="#!"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setActiveTab('register');
+                      setVerificationEmail('');
+                      setOtpDigits(Array(OTP_LENGTH).fill(''));
+                    }}
+                  >
+                    ← Back to Registration
                   </a>
                 </div>
               </form>

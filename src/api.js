@@ -79,6 +79,8 @@ export function createApiClient({ getAuth, setAuth, clearAuth }) {
       refresh: (body) => request('/api/auth/refresh', { method: 'POST', body }),
       forgotPassword: (body) => request('/api/auth/forgot-password', { method: 'POST', body }),
       resetPassword: (body) => request('/api/auth/reset-password', { method: 'POST', body }),
+      verifyEmail: (body) => request('/api/auth/verify-email', { method: 'POST', body }),
+      resendVerification: (body) => request('/api/auth/resend-verification', { method: 'POST', body }),
     },
     user: {
       me: () => request('/api/users/me'),

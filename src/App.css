@@ -2021,7 +2021,7 @@ button:hover:not(:disabled),
 
 /* ============================================================
    Single Card Auth Layout (Login / Signup Switcher)
-   ============================================================ 
+   ============================================================ */
 .auth-container {
   display: flex;
   justify-content: center;
@@ -2210,4 +2210,174 @@ button:hover:not(:disabled),
 @keyframes loadingShimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+
+/* ============================================================
+   Email Verification (OTP) Styles
+   ============================================================ */
+.verify-form {
+  text-align: center;
+}
+
+.verify-form h3 {
+  margin-bottom: 4px;
+}
+
+.verify-icon-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.verify-icon-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--color-brand, #087dd8) 0%, var(--color-accent, #5f92ff) 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 32px rgba(8, 125, 216, 0.28);
+  animation: verifyPulse 2s ease-in-out infinite;
+}
+
+@keyframes verifyPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 8px 32px rgba(8, 125, 216, 0.28); }
+  50% { transform: scale(1.06); box-shadow: 0 12px 40px rgba(8, 125, 216, 0.4); }
+}
+
+.verify-email-highlight {
+  color: var(--color-brand, #087dd8);
+  font-size: 0.95rem;
+  word-break: break-all;
+}
+
+/* OTP Input Group */
+.otp-input-group {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+
+.otp-input {
+  width: 48px !important;
+  height: 56px;
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  border: 2px solid var(--color-border, #d1d5db);
+  border-radius: var(--radius-md, 12px) !important;
+  background: var(--color-surface-solid, #ffffff);
+  color: var(--color-text, #111);
+  caret-color: var(--color-brand, #087dd8);
+  outline: none;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.otp-input::-webkit-outer-spin-button,
+.otp-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.otp-input:focus {
+  border-color: var(--color-brand, #087dd8);
+  box-shadow: 0 0 0 4px rgba(8, 125, 216, 0.15), 0 4px 12px rgba(8, 125, 216, 0.12);
+  transform: translateY(-2px);
+}
+
+.otp-input--filled {
+  border-color: var(--color-brand, #087dd8);
+  background: rgba(8, 125, 216, 0.04);
+}
+
+.otp-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Resend Section */
+.verify-resend-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0 4px;
+}
+
+.verify-resend-text {
+  margin: 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-text-secondary, #6b7280);
+}
+
+.verify-resend-timer {
+  margin: 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-text-tertiary, #9ca3af);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-surface-2, #f9fafb);
+  padding: 4px 12px;
+  border-radius: var(--radius-full, 9999px);
+  border: 1px solid var(--color-border, #e5e7eb);
+}
+
+.verify-resend-timer strong {
+  color: var(--color-brand, #087dd8);
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  display: inline-block;
+  text-align: center;
+}
+
+.verify-resend-btn {
+  background: transparent !important;
+  border: none !important;
+  color: var(--color-brand, #087dd8) !important;
+  font-weight: var(--weight-bold, 700) !important;
+  font-size: var(--text-xs, 0.75rem) !important;
+  cursor: pointer;
+  padding: 6px 16px !important;
+  border-radius: var(--radius-full, 9999px) !important;
+  transition: all 0.2s ease;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.verify-resend-btn:hover {
+  background: rgba(8, 125, 216, 0.08) !important;
+  color: var(--color-accent, #5f92ff) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.verify-resend-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Verify button loading state */
+.verify-btn-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.verify-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: verifySpin 0.6s linear infinite;
+}
+
+@keyframes verifySpin {
+  to { transform: rotate(360deg); }
 }
